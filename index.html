@@ -28,7 +28,8 @@
       <div class="chips" id="f-sector" aria-label="분류">
         <button data-v="public" aria-pressed="true">공기업</button>
         <button data-v="bank" aria-pressed="true">은행·금융</button>
-        <button data-v="private" aria-pressed="true">사기업</button>
+        <button data-v="large" aria-pressed="true">대기업</button>
+        <button data-v="mid" aria-pressed="true">중견 이하</button>
       </div>
       <div class="chips" id="f-type" aria-label="고용형태">
         <button data-v="regular" aria-pressed="true">정규직</button>
@@ -60,7 +61,7 @@
       <button id="cal-today" class="btn">오늘</button>
     </div>
     <div class="legend">
-      <span class="ev deadline">서류 마감</span><span class="ev exam">필기·인적성</span><span class="ev interview">면접</span><span class="ev result">발표</span><span class="ev etc">기타</span>
+      <span class="ev public">공기업</span><span class="ev large">대기업</span><span class="ev mid">중견 이하</span><span class="ev bank">은행·금융</span>
     </div>
     <div class="cal-week" aria-hidden="true"><span>일</span><span>월</span><span>화</span><span>수</span><span>목</span><span>금</span><span>토</span></div>
     <div id="cal-grid" class="cal-grid"></div>
@@ -103,7 +104,7 @@
     <label>공고 링크 <input name="url" type="url" placeholder="https://"></label>
     <div class="grid2">
       <label>분류
-        <select name="sector"><option value="public">공기업</option><option value="bank">은행·금융</option><option value="private" selected>사기업</option></select>
+        <select name="sector"><option value="public">공기업</option><option value="bank">은행·금융</option><option value="large">대기업</option><option value="mid" selected>중견 이하</option></select>
       </label>
       <label>고용형태
         <select name="type"><option value="regular">정규직</option><option value="intern_hire">채용형 인턴</option><option value="intern_exp">체험형 인턴</option><option value="intern">인턴</option></select>

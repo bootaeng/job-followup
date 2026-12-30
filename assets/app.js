@@ -1,6 +1,13 @@
 'use strict';
 
-const SECTOR = { public: '공기업', bank: '은행·금융', private: '사기업' };
+const SECTOR = { public: '공기업', large: '대기업', mid: '중견 이하', bank: '은행·금융' };
+const SECTOR_S = { public: '공기업', large: '대기업', mid: '중견이하', bank: '은행' }; // 달력 칸용 짧은 이름
+// 출처 API에 기업 규모가 없어 주요 그룹 이름으로 대기업을 추정한다. 틀리면 '내 지원 현황'에서 바꿀 수 있다.
+const LARGE_RE =
+  /^(삼성|에스케이|엘지|현대|기아|롯데|한화|포스코|지에스|신세계|이마트|스타벅스|씨제이|한진|대한항공|아시아나|케이티|카카오|네이버|쿠팡|두산|효성|코오롱|금호|아모레퍼시픽|셀트리온|하림|미래에셋|넥슨|넷마블|엔씨소프트|농심|오뚜기|KCC|HMM|POSCO|NAVER|HDC|(SK|LG|HD|GS|CJ|KT|LS|LX|DL|DB|OCI|S-OIL|KT&G)(?![A-Z]))/i;
+const cleanName = (s) => String(s || '').replace(/\(주\)|㈜|\(유\)|주식회사|재단법인|\(재\)/g, '').trim();
+const fixSector = (j) =>
+  j.sector === 'private' ? { ...j, sector: LARGE_RE.test(cleanName(j.company)) ? 'large' : 'mid' } : j;
 const TYPE = { regular: '정규직', intern_hire: '채용형 인턴', intern_exp: '체험형 인턴', intern: '인턴' };
 const STAGES = ['관심', '서류 지원', '서류 합격', '필기·인적성', '1차 면접', '2차 면접', '최종 합격', '불합격'];
 const K_TRACK = 'ch.track.v1';
@@ -23,7 +30,7 @@ const save = (k, v) => localStorage.setItem(k, JSON.stringify(v));
 const state = {
   jobs: [],
   track: load(K_TRACK, {}), // id → { stage, memo, events: [{ date, label }], job, updated }
-  manual: load(K_MANUAL, []),
+  manual: load(K_MANUAL, []).map(fixSector),
   sector: new Set(Object.keys(SECTOR)),
   type: new Set(Object.keys(TYPE)),
 };
@@ -32,6 +39,7 @@ const state = {
 function migrate(track) {
   for (const t of Object.values(track)) {
     if (!Array.isArray(t.events)) t.events = t.nextDate ? [{ date: t.nextDate, label: t.nextLabel || t.stage }] : [];
+    if (t.job) t.job = fixSector(t.job);
     delete t.nextDate;
     delete t.nextLabel;
   }
@@ -147,7 +155,10 @@ function toggleFollow(id) {
 function trackedItems() {
   // 수집 데이터가 갱신됐으면 저장해 둔 공고 정보도 최신으로 맞춘다
   const byId = new Map(allJobs().map((j) => [j.id, j]));
-  return Object.entries(state.track).map(([id, t]) => ({ id, ...t, job: byId.get(id) || t.job }));
+  return Object.entries(state.track).map(([id, t]) => {
+    const job = byId.get(id) || t.job;
+    return { id, ...t, job: t.sector ? { ...job, sector: t.sector } : job };
+  });
 }
 
 // 서류 마감일(자동) + 직접 등록한 전형 일정
@@ -160,12 +171,14 @@ function allEvents(items) {
   return out.sort((a, b) => a.date.localeCompare(b.date));
 }
 
-function evKind(e) {
-  if (e.auto || /마감/.test(e.label)) return 'deadline';
-  if (/발표|결과|합격/.test(e.label)) return 'result';
-  if (/면접/.test(e.label)) return 'interview';
-  if (/필기|인적성|시험|NCS|코딩|검사/i.test(e.label)) return 'exam';
-  return 'etc';
+// 기업명 옆에 작게 붙는 전형 표시 (색은 기업 분류를 따른다)
+function evStep(e) {
+  if (e.auto) return '서류';
+  if (/발표|결과|합격/.test(e.label)) return '발표';
+  if (/면접/.test(e.label)) return '면접';
+  if (/필기|인적성|시험|NCS|코딩|검사/i.test(e.label)) return '필기';
+  if (/서류|접수|지원|자소서|마감/.test(e.label)) return '서류';
+  return '기타';
 }
 
 function renderMine() {
@@ -214,11 +227,12 @@ function trackCard(i) {
       ${j.process ? `<div class="proc">전형: ${esc(j.process)}</div>` : ''}
       <div class="ctrl">
         <select data-f="stage" aria-label="진행 단계">${STAGES.map((s) => `<option${s === i.stage ? ' selected' : ''}>${esc(s)}</option>`).join('')}</select>
+        <select data-f="sector" aria-label="기업 분류">${Object.entries(SECTOR).map(([v, n]) => `<option value="${v}"${v === j.sector ? ' selected' : ''}>${n}</option>`).join('')}</select>
       </div>
       <div class="ev-list">${i.events
         .map((e, idx) => ({ ...e, idx }))
         .sort((a, b) => a.date.localeCompare(b.date))
-        .map((e) => `<span class="ev ${evKind(e)}">${md(e.date)} ${esc(e.label)} <button data-del-ev="${e.idx}" data-ev-id="${esc(i.id)}" aria-label="${esc(e.label)} 일정 삭제">×</button></span>`)
+        .map((e) => `<span class="ev ${esc(i.job.sector)}">${md(e.date)} ${esc(e.label)} <button data-del-ev="${e.idx}" data-ev-id="${esc(i.id)}" aria-label="${esc(e.label)} 일정 삭제">×</button></span>`)
         .join('')}</div>
       <form class="ev-add" data-ev-form="${esc(i.id)}">
         <input type="date" name="date" required aria-label="일정 날짜">
@@ -253,7 +267,7 @@ function renderCal() {
     const cls = ['day', d.getMonth() !== m - 1 && 'out', ymd === today() && 'today', ymd === cal.day && 'sel', d.getDay() === 0 && 'sun', d.getDay() === 6 && 'sat'];
     html += `<button class="${cls.filter(Boolean).join(' ')}" data-day="${ymd}" aria-pressed="${ymd === cal.day}" aria-label="${d.getMonth() + 1}월 ${d.getDate()}일, 일정 ${evs.length}개">
       <span class="num">${d.getDate()}</span>
-      ${evs.slice(0, 3).map((e) => `<span class="ev ${evKind(e)}${e.i.stage === '불합격' ? ' off' : ''}">${esc(e.i.job.company)} ${esc(e.label)}</span>`).join('')}
+      ${evs.slice(0, 3).map((e) => `<span class="ev ${esc(e.i.job.sector)}${e.i.stage === '불합격' ? ' off' : ''}" title="${esc(e.i.job.company)} · ${esc(e.label)}"><span class="nm">${esc(cleanName(e.i.job.company))}</span><small class="step">${SECTOR_S[e.i.job.sector] || ''}<wbr>·${evStep(e)}</small></span>`).join('')}
       ${evs.length > 3 ? `<span class="more">+${evs.length - 3}개</span>` : ''}
     </button>`;
   }
@@ -263,8 +277,8 @@ function renderCal() {
   $('#day-title').textContent = `${md(cal.day)} 일정`;
   $('#day-events').innerHTML = evs.length
     ? evs
-        .map((e) => `<li><span class="ev ${evKind(e)}">${esc(e.label)}</span>
-          <span><b>${esc(e.i.job.company)}</b> · ${esc(e.i.job.title)} <span class="info">(${esc(e.i.stage)})</span></span>
+        .map((e) => `<li><span class="ev ${esc(e.i.job.sector)}">${esc(e.label)}</span>
+          <span><b>${esc(e.i.job.company)}</b> <small class="step-l ${esc(e.i.job.sector)}">${esc(SECTOR[e.i.job.sector] || '')}</small> · ${esc(e.i.job.title)} <span class="info">(${esc(e.i.stage)})</span></span>
           ${e.auto ? '' : `<button class="link" data-del-ev="${e.idx}" data-ev-id="${esc(e.i.id)}">삭제</button>`}</li>`)
         .join('')
     : '<li class="none">이 날은 일정이 없습니다.</li>';
@@ -424,7 +438,7 @@ function bind() {
       if (!data || typeof data.track !== 'object') throw new Error('형식 오류');
       if (!confirm('현재 브라우저의 지원 현황을 백업 파일 내용으로 덮어씁니다. 계속할까요?')) return;
       state.track = migrate(data.track || {});
-      state.manual = Array.isArray(data.manual) ? data.manual : [];
+      state.manual = Array.isArray(data.manual) ? data.manual.map(fixSector) : [];
       save(K_TRACK, state.track);
       save(K_MANUAL, state.manual);
       render();
@@ -442,7 +456,7 @@ async function init() {
     const res = await fetch('data/jobs.json', { cache: 'no-cache' });
     if (!res.ok) throw new Error(res.status);
     const data = await res.json();
-    state.jobs = data.jobs || [];
+    state.jobs = (data.jobs || []).map(fixSector);
     if (data.sample) {
       notice.textContent = '지금 보이는 공고는 화면 확인용 예시 데이터입니다. API 키를 등록하면 실제 공고로 바뀝니다. (README 참고)';
       notice.hidden = false;
@@ -451,7 +465,7 @@ async function init() {
       const failed = Object.entries(data.sources || {}).filter(([, s]) => !s.ok && !s.skipped).map(([k]) => label(k));
       const waiting = Object.entries(data.sources || {}).filter(([, s]) => s.skipped).map(([k]) => label(k));
       const at = new Date(data.updatedAt).toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' });
-      notice.textContent = `마지막 수집: ${at}` + (failed.length ? ` · 수집 실패: ${failed.join(', ')}` : '') + (waiting.length ? ` · ${waiting.join(', ')} 공고는 연동 준비 중` : '');
+      notice.textContent = `IT·전산직을 뽑는 공고만 모읍니다 · 마지막 수집: ${at}` + (failed.length ? ` · 수집 실패: ${failed.join(', ')}` : '') + (waiting.length ? ` · ${waiting.join(', ')} 공고는 연동 준비 중` : '');
       notice.hidden = false;
     }
   } catch {

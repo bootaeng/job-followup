@@ -63,6 +63,12 @@ export function classifyType(title, typeNames) {
   return null;
 }
 
+// IT·전산직을 뽑는 공고인지: 직무 분류(NCS '정보통신', 사람인 'IT개발·데이터') 또는 제목으로 판단
+const IT_FIELD_RE = /정보통신|IT개발|데이터/;
+const IT_TITLE_RE =
+  /전산|정보화|정보보호|정보보안|정보기술|정보시스템|소프트웨어|데이터|인공지능|디지털|클라우드|개발자|프로그래머|네트워크|사이버|(^|[^A-Za-z])(IT|ICT|AI|SW|DX)(?![A-Za-z])/i;
+export const isIT = (j) => IT_FIELD_RE.test(j.field || '') || IT_TITLE_RE.test(j.title || '');
+
 async function getJson(url, headers = {}) {
   for (let attempt = 1; ; attempt++) {
     try {
@@ -246,6 +252,7 @@ async function main() {
 
   const cutoff = addDays(today, -KEEP_CLOSED_DAYS);
   const jobs = [...byId.values()]
+    .filter(isIT)
     .filter((j) => {
       if (j.end) return j.end >= cutoff;
       return !j.gone; // 상시채용은 출처에서 내려가면 제거
