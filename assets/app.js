@@ -1,14 +1,14 @@
 'use strict';
 
-const SECTOR = { public: '공기업', large: '대기업', mid: '중견 이하', bank: '은행·금융' };
-const SECTOR_S = { public: '공기업', large: '대기업', mid: '중견이하', bank: '은행' }; // 달력 칸용 짧은 이름
+const SECTOR = { public: '공기업', research: '정출연', large: '대기업', mid: '중견 이하', bank: '은행·금융' };
+const SECTOR_S = { public: '공기업', research: '정출연', large: '대기업', mid: '중견이하', bank: '은행' }; // 달력 칸용 짧은 이름
 // 출처 API에 기업 규모가 없어 주요 그룹 이름으로 대기업을 추정한다. 틀리면 '내 지원 현황'에서 바꿀 수 있다.
 const LARGE_RE =
   /^(삼성|에스케이|엘지|현대|기아|롯데|한화|포스코|지에스|신세계|이마트|스타벅스|씨제이|한진|대한항공|아시아나|케이티|카카오|네이버|쿠팡|두산|효성|코오롱|금호|아모레퍼시픽|셀트리온|하림|미래에셋|넥슨|넷마블|엔씨소프트|농심|오뚜기|KCC|HMM|POSCO|NAVER|HDC|(SK|LG|HD|GS|CJ|KT|LS|LX|DL|DB|OCI|S-OIL|KT&G)(?![A-Z]))/i;
 const cleanName = (s) => String(s || '').replace(/\(주\)|㈜|\(유\)|주식회사|재단법인|\(재\)/g, '').trim();
 const fixSector = (j) =>
   j.sector === 'private' ? { ...j, sector: LARGE_RE.test(cleanName(j.company)) ? 'large' : 'mid' } : j;
-const TYPE = { regular: '정규직', intern_hire: '채용형 인턴', intern_exp: '체험형 인턴', intern: '인턴' };
+const TYPE = { regular: '정규직', intern_hire: '채용형 인턴', intern_exp: '체험형 인턴', intern: '인턴', contract: '계약직', unknown: '형태 확인 필요' };
 const STAGES = ['관심', '서류 지원', '서류 합격', '필기·인적성', '1차 면접', '2차 면접', '최종 합격', '불합격'];
 const K_TRACK = 'ch.track.v1';
 const K_MANUAL = 'ch.manual.v1';
@@ -79,7 +79,12 @@ function renderList() {
   const newOnly = $('#f-new').checked;
   const sort = $('#sort').value;
 
+  const showUnsure = $('#f-unsure').checked;
+  const unsureN = state.jobs.filter((j) => j.unsure).length;
+  $('#n-unsure').textContent = unsureN;
+
   let list = allJobs().filter((j) => {
+    if (j.unsure && !showUnsure) return false;
     if (!state.sector.has(j.sector) || !state.type.has(j.type)) return false;
     if (openOnly && dday(j).closed) return false;
     if (newOnly && !isNew(j)) return false;
@@ -99,7 +104,7 @@ function renderList() {
 
   $('#jobs').innerHTML = list.map(jobCard).join('');
   $('#empty').hidden = list.length > 0;
-  $('#cnt-list').textContent = allJobs().filter((j) => !dday(j).closed).length;
+  $('#cnt-list').textContent = allJobs().filter((j) => !dday(j).closed && !j.unsure).length;
   $('#cnt-mine').textContent = Object.keys(state.track).length || '';
   $('#meta').textContent = `${list.length}건 표시`;
 }
@@ -119,6 +124,7 @@ function jobCard(j) {
         <span class="tag ${esc(j.sector)}">${esc(SECTOR[j.sector] || j.sector)}</span>
         <span class="tag type">${esc(TYPE[j.type] || j.type)}</span>
         ${isNew(j) && !d.closed ? '<span class="tag new">NEW</span>' : ''}
+        ${j.unsure ? '<span class="tag type">IT 직무 확인 필요</span>' : ''}
         ${j.source === 'manual' ? '<span class="tag type">직접 추가</span>' : ''}
       </div>
       <div class="co">${esc(j.company)}</div>
@@ -334,7 +340,7 @@ function bind() {
       renderList();
     });
   }
-  for (const id of ['#q', '#f-open', '#f-new', '#sort']) $(id).addEventListener('input', renderList);
+  for (const id of ['#q', '#f-open', '#f-new', '#f-unsure', '#sort']) $(id).addEventListener('input', renderList);
 
   document.addEventListener('click', (e) => {
     const f = e.target.closest('[data-follow]');
@@ -461,7 +467,7 @@ async function init() {
       notice.textContent = '지금 보이는 공고는 화면 확인용 예시 데이터입니다. API 키를 등록하면 실제 공고로 바뀝니다. (README 참고)';
       notice.hidden = false;
     } else {
-      const label = (k) => (k === 'alio' ? '공기업' : '사기업·은행');
+      const label = (k) => ({ alio: '공기업', nst: '출연연' })[k] || '사기업·은행';
       const failed = Object.entries(data.sources || {}).filter(([, s]) => !s.ok && !s.skipped).map(([k]) => label(k));
       const waiting = Object.entries(data.sources || {}).filter(([, s]) => s.skipped).map(([k]) => label(k));
       const at = new Date(data.updatedAt).toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' });

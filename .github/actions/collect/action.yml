@@ -1,0 +1,40 @@
+name: 공고 수집 한 번 시도
+description: 공공데이터포털에 연결되는 서버면 수집하고 커밋한다. 연결이 안 되면 ok 를 비워 두고 끝낸다.
+inputs:
+  data-go-kr-key: { required: false }
+  saramin-key: { required: false }
+outputs:
+  ok:
+    value: ${{ steps.commit.outputs.ok }}
+runs:
+  using: composite
+  steps:
+    - id: net
+      shell: bash
+      run: |
+        # GitHub 서버 IP에 따라 연결이 막히는 경우가 있어 먼저 확인한다 (키 없이 401 이 오면 연결된 것)
+        if curl -s -o /dev/null --connect-timeout 10 -m 15 --retry 1 --retry-connrefused https://apis.data.go.kr/1051000/recruitment/list; then
+          echo "ok=true" >> "$GITHUB_OUTPUT"
+        else
+          echo "::warning::이 서버에서는 공공데이터포털에 연결되지 않아 다른 서버로 넘깁니다."
+        fi
+    - if: steps.net.outputs.ok == 'true'
+      uses: actions/setup-node@v4
+      with: { node-version: 22 }
+    - if: steps.net.outputs.ok == 'true'
+      shell: bash
+      env:
+        DATA_GO_KR_KEY: ${{ inputs.data-go-kr-key }}
+        SARAMIN_KEY: ${{ inputs.saramin-key }}
+      run: node scripts/fetch-jobs.mjs
+    - id: commit
+      if: steps.net.outputs.ok == 'true'
+      shell: bash
+      run: |
+        git config user.name "github-actions[bot]"
+        git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+        git add data/jobs.json
+        git diff --cached --quiet || git commit -m "data: 공고 갱신"
+        git pull --rebase -q origin "$GITHUB_REF_NAME"
+        git push origin "HEAD:$GITHUB_REF_NAME"
+        echo "ok=true" >> "$GITHUB_OUTPUT"

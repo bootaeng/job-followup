@@ -28,6 +28,7 @@
       <div class="chips" id="f-sector" aria-label="분류">
         <button data-v="public" aria-pressed="true">공기업</button>
         <button data-v="bank" aria-pressed="true">은행·금융</button>
+        <button data-v="research" aria-pressed="true">정출연</button>
         <button data-v="large" aria-pressed="true">대기업</button>
         <button data-v="mid" aria-pressed="true">중견 이하</button>
       </div>
@@ -36,10 +37,13 @@
         <button data-v="intern_hire" aria-pressed="true">채용형 인턴</button>
         <button data-v="intern_exp" aria-pressed="true">체험형 인턴</button>
         <button data-v="intern" aria-pressed="true">인턴</button>
+        <button data-v="contract" aria-pressed="true">계약직</button>
+        <button data-v="unknown" aria-pressed="true">형태 확인 필요</button>
       </div>
       <div class="row">
         <label class="check"><input id="f-open" type="checkbox" checked> 진행 중만</label>
         <label class="check"><input id="f-new" type="checkbox"> 최근 3일 신규만</label>
+        <label class="check"><input id="f-unsure" type="checkbox"> IT 여부 모르는 출연연 공고도 보기 (<span id="n-unsure">0</span>)</label>
         <select id="sort" aria-label="정렬">
           <option value="deadline">마감 임박순</option>
           <option value="new">최신 등록순</option>
@@ -61,7 +65,7 @@
       <button id="cal-today" class="btn">오늘</button>
     </div>
     <div class="legend">
-      <span class="ev public">공기업</span><span class="ev large">대기업</span><span class="ev mid">중견 이하</span><span class="ev bank">은행·금융</span>
+      <span class="ev public">공기업</span><span class="ev research">정출연</span><span class="ev large">대기업</span><span class="ev mid">중견 이하</span><span class="ev bank">은행·금융</span>
     </div>
     <div class="cal-week" aria-hidden="true"><span>일</span><span>월</span><span>화</span><span>수</span><span>목</span><span>금</span><span>토</span></div>
     <div id="cal-grid" class="cal-grid"></div>
@@ -104,10 +108,10 @@
     <label>공고 링크 <input name="url" type="url" placeholder="https://"></label>
     <div class="grid2">
       <label>분류
-        <select name="sector"><option value="public">공기업</option><option value="bank">은행·금융</option><option value="large">대기업</option><option value="mid" selected>중견 이하</option></select>
+        <select name="sector"><option value="public">공기업</option><option value="bank">은행·금융</option><option value="research">정출연</option><option value="large">대기업</option><option value="mid" selected>중견 이하</option></select>
       </label>
       <label>고용형태
-        <select name="type"><option value="regular">정규직</option><option value="intern_hire">채용형 인턴</option><option value="intern_exp">체험형 인턴</option><option value="intern">인턴</option></select>
+        <select name="type"><option value="regular">정규직</option><option value="intern_hire">채용형 인턴</option><option value="intern_exp">체험형 인턴</option><option value="intern">인턴</option><option value="contract">계약직</option></select>
       </label>
       <label>접수 시작 <input name="start" type="date"></label>
       <label>접수 마감 <input name="end" type="date"></label>
@@ -120,7 +124,7 @@
 </dialog>
 
 <footer class="wrap foot">
-  공고 출처: 공공데이터포털(공공기관 채용정보) · 사람인 Open API. 지원 전 반드시 원문 공고를 확인하세요. 지원 현황은 이 브라우저에만 저장됩니다.
+  공고 출처: 공공데이터포털(공공기관 채용정보) · 국가과학기술연구회(소관기관 채용공고) · 사람인 Open API. 지원 전 반드시 원문 공고를 확인하세요. 지원 현황은 이 브라우저에만 저장됩니다.
 </footer>
 <script src="assets/app.js" defer></script>
 </body>

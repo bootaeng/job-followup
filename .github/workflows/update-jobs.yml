@@ -16,22 +16,59 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  update:
+  try1:
     runs-on: ubuntu-latest
+    timeout-minutes: 8
+    outputs:
+      ok: ${{ steps.c.outputs.ok }}
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - id: c
+        uses: ./.github/actions/collect
         with:
-          node-version: 22
-      - name: 공고 수집
-        env:
-          DATA_GO_KR_KEY: ${{ secrets.DATA_GO_KR_KEY }}
-          SARAMIN_KEY: ${{ secrets.SARAMIN_KEY }}
-        run: node scripts/fetch-jobs.mjs
-      - name: 변경 사항 커밋
-        run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add data/jobs.json
-          git diff --cached --quiet || git commit -m "data: 공고 갱신"
-          git push
+          data-go-kr-key: ${{ secrets.DATA_GO_KR_KEY }}
+          saramin-key: ${{ secrets.SARAMIN_KEY }}
+  try2:
+    needs: [try1]
+    if: ${{ !cancelled() && needs.try1.outputs.ok != 'true' }}
+    runs-on: macos-latest
+    timeout-minutes: 8
+    outputs:
+      ok: ${{ steps.c.outputs.ok }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: c
+        uses: ./.github/actions/collect
+        with:
+          data-go-kr-key: ${{ secrets.DATA_GO_KR_KEY }}
+          saramin-key: ${{ secrets.SARAMIN_KEY }}
+  try3:
+    needs: [try1, try2]
+    if: ${{ !cancelled() && needs.try1.outputs.ok != 'true' && needs.try2.outputs.ok != 'true' }}
+    runs-on: ubuntu-22.04
+    timeout-minutes: 8
+    outputs:
+      ok: ${{ steps.c.outputs.ok }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: c
+        uses: ./.github/actions/collect
+        with:
+          data-go-kr-key: ${{ secrets.DATA_GO_KR_KEY }}
+          saramin-key: ${{ secrets.SARAMIN_KEY }}
+  try4:
+    needs: [try1, try2, try3]
+    if: ${{ !cancelled() && needs.try1.outputs.ok != 'true' && needs.try2.outputs.ok != 'true' && needs.try3.outputs.ok != 'true' }}
+    runs-on: macos-latest
+    timeout-minutes: 8
+    outputs:
+      ok: ${{ steps.c.outputs.ok }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: c
+        uses: ./.github/actions/collect
+        with:
+          data-go-kr-key: ${{ secrets.DATA_GO_KR_KEY }}
+          saramin-key: ${{ secrets.SARAMIN_KEY }}
+      - if: steps.c.outputs.ok != 'true'
+        run: echo '네 번 모두 연결하지 못했습니다.' && exit 1

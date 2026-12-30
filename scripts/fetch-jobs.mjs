@@ -1,5 +1,6 @@
 // 채용 공고 수집 스크립트 (Node 20+, 외부 패키지 없음)
 // - 공기업: 공공데이터포털 "공공기관 채용정보 조회서비스" (ALIO)  → 환경변수 DATA_GO_KR_KEY
+// - 과학기술 출연연(ETRI·KISTI 등): NST 홈페이지 '소관기관 채용공고' 게시판  → 키 필요 없음
 // - 사기업·은행: 사람인 공식 Open API                              → 환경변수 SARAMIN_KEY
 // 결과는 data/jobs.json 에 저장됩니다. 키가 없는 출처는 건너뜁니다.
 
@@ -15,6 +16,13 @@ const SARAMIN_KEY = (process.env.SARAMIN_KEY || '').trim();
 
 const KEEP_CLOSED_DAYS = 14; // 마감 후 이 기간이 지나면 목록에서 제거
 const BANK_RE = /은행|뱅크|금융|증권|보험|생명|화재|카드|캐피탈|저축|신용보증|자산운용|투자|농협|수협|신협|새마을금고/;
+
+const NST_DAYS = 30; // NST 게시판은 마감일이 없어 게시 후 이 기간까지만 보여 준다
+
+// ALIO에 공시하는 정부출연연구기관 (과학기술 분야 출연연은 ALIO에 없어 NST 게시판에서 가져온다)
+const RESEARCH_RE =
+  /과학기술정책연구원|국토연구원|대외경제정책연구원|산업연구원|에너지경제연구원|정보통신정책연구원|통일연구원|한국개발연구원|한국교육개발원|한국교육과정평가원|한국교통연구원|한국노동연구원|한국농촌경제연구원|한국법제연구원|한국보건사회연구원|한국조세재정연구원|한국직업능력연구원|한국청소년정책연구원|한국해양수산개발원|한국행정연구원|형사.?법무정책연구원|한국환경연구원|한국여성정책연구원|건축공간연구원|육아정책연구소|한국해양과학기술원|극지연구소|선박해양플랜트연구소|기초과학연구원|국가수리과학연구소|국방과학연구소|한국학중앙연구원/;
+const IT_INST_RE = /한국전자통신연구원|한국과학기술정보연구원|국가보안기술연구소|국가과학\s*AI|NAIS/;
 
 // ---------- 공통 유틸 ----------
 
@@ -101,13 +109,15 @@ async function fetchAlio() {
     for (const r of list) {
       const typeNames = r.hireTypeNmLst || '';
       const title = r.recrutPbancTtl || '';
-      const type = classifyType(title, typeNames);
+      const research = RESEARCH_RE.test(r.instNm || '');
+      // 계약직은 정출연만 포함한다
+      const type = classifyType(title, typeNames) || (research && /비정규직|계약직/.test(typeNames) ? 'contract' : null);
       if (!type) continue;
       const sn = r.recrutPblntSn;
       jobs.push({
         id: `alio-${sn}`,
         source: 'alio',
-        sector: /은행/.test(r.instNm || '') ? 'bank' : 'public', // 기업·산업·수출입은행 등
+        sector: /은행/.test(r.instNm || '') ? 'bank' : research ? 'research' : 'public', // 기업·산업·수출입은행 등
         type,
         company: r.instNm || '',
         title,
@@ -124,6 +134,97 @@ async function fetchAlio() {
     }
     const total = Number(data.totalCount || 0);
     if (list.length < rows || page * rows >= total) break;
+  }
+  return jobs;
+}
+
+// ---------- 과학기술 출연연 (NST 게시판) ----------
+
+const NST = 'https://www.nst.re.kr/www/';
+const unescapeHtml = (s) =>
+  s.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#0?39;/g, "'").replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&');
+const textOf = (html) => unescapeHtml(html.replace(/<[^>]+>/g, ' ')).replace(/\s+/g, ' ').trim();
+
+async function getText(url) {
+  const res = await fetch(url, { signal: AbortSignal.timeout(20000) });
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  return res.text();
+}
+
+export function nstType(title) {
+  const t = classifyType(title, title);
+  if (/인턴/.test(title) && t) return t;
+  if (/비정규직|계약직|계약직원|기간제|무기계약|위촉|연수직|연수생|박사후|석사후|post-?doc|대체인력|시간제/i.test(title)) return 'contract';
+  return t || 'unknown';
+}
+
+// 제목에 '2026. 12. 10(목) ~ 12. 28.(월)' 처럼 접수 기간이 있으면 마감일로 쓴다
+export function endFromTitle(title, posted) {
+  const m = title.match(/~\s*(?:(\d{4})\s*[.\-/]\s*)?(\d{1,2})\s*[./]\s*(\d{1,2})(?!\d)/);
+  if (!m || +m[2] < 1 || +m[2] > 12 || +m[3] < 1 || +m[3] > 31) return null;
+  const md = `${m[2].padStart(2, '0')}-${m[3].padStart(2, '0')}`;
+  let y = Number(m[1] || posted.slice(0, 4));
+  if (!m[1] && md < posted.slice(5)) y++; // 연말에 올라와 새해에 마감
+  return `${y}-${md}`;
+}
+
+export function parseNst(html) {
+  const out = [];
+  for (const row of html.match(/<tr[\s\S]*?<\/tr>/g) || []) {
+    const td = [...row.matchAll(/<td[^>]*>([\s\S]*?)<\/td>/g)].map((m) => m[1]);
+    const no = row.match(/nttNo=(\d+)/)?.[1];
+    if (td.length < 5 || !no) continue;
+    out.push({ no, company: textOf(td[1]), title: textOf(td[2]), date: normDate(textOf(td[4])) });
+  }
+  return out;
+}
+
+async function fetchNst(prevById) {
+  const oldest = addDays(todayKST(), -NST_DAYS);
+  const rows = [];
+  for (let page = 1; page <= 10; page++) {
+    const list = parseNst(await getText(`${NST}selectBbsNttList.do?key=61&bbsNo=19&pageIndex=${page}`));
+    if (!list.length && page === 1) throw new Error('게시판 형식이 바뀌어 읽지 못했습니다');
+    rows.push(...list.filter((r) => r.date >= oldest));
+    if (!list.length || list.at(-1).date < oldest) break;
+  }
+  const jobs = [];
+  for (const r of rows) {
+    // 결과 발표·안내 글은 채용공고가 아니다
+    if (/합격자|결과|발표|최종|취소|일정\s*(변경|안내)|전형\s*안내/.test(r.title) || !/채용|모집|선발|초빙|인턴|post-?doc/i.test(r.title)) continue;
+    const id = `nst-${r.no}`;
+    const view = `${NST}selectBbsNttView.do?key=61&bbsNo=19&nttNo=${r.no}`;
+    let homepage = prevById.get(id)?.homepage;
+    if (homepage === undefined) {
+      try {
+        const html = await getText(view);
+        const cell = html.match(/주소\s*링크\s*<\/th>\s*<td[^>]*>([\s\S]*?)<\/td>/)?.[1] || '';
+        homepage = normUrl(unescapeHtml(unescapeHtml(cell.match(/href="([^"]+)"/)?.[1] || '')));
+      } catch {
+        homepage = undefined; // 다음 수집 때 다시 시도
+      }
+    }
+    const end = endFromTitle(r.title, r.date);
+    const itInst = IT_INST_RE.test(`${r.company} ${r.title}`);
+    const job = {
+      id,
+      source: 'nst',
+      sector: 'research',
+      type: nstType(r.title),
+      company: r.company,
+      title: r.title,
+      url: view,
+      homepage,
+      start: r.date,
+      end,
+      closeNote: end ? '' : '마감일 원문 확인',
+      location: '',
+      field: itInst ? '정보통신 (IT 전문기관)' : '',
+      career: '',
+      firstSeen: r.date,
+    };
+    if (!isIT(job)) job.unsure = true; // 제목만으로는 IT 직무가 있는지 알 수 없음
+    jobs.push(job);
   }
   return jobs;
 }
@@ -217,6 +318,7 @@ async function main() {
   const fresh = [];
   for (const [name, key, fn] of [
     ['alio', DATA_GO_KR_KEY, fetchAlio],
+    ['nst', 'no-key', () => fetchNst(prevById)],
     ['saramin', SARAMIN_KEY, fetchSaramin],
   ]) {
     if (!key) {
@@ -231,7 +333,7 @@ async function main() {
       console.log(`[${name}] ${jobs.length}건 수집`);
     } catch (e) {
       sources[name] = { ok: false, note: String(e.message || e).slice(0, 200) };
-      console.error(`[${name}] 실패: ${e.message}`);
+      console.error(`[${name}] 실패: ${e.message} ${e.cause?.code || ''}`);
     }
   }
 
@@ -242,7 +344,7 @@ async function main() {
 
   const byId = new Map();
   for (const j of fresh) {
-    byId.set(j.id, { ...j, firstSeen: prevById.get(j.id)?.firstSeen || today, gone: false });
+    byId.set(j.id, { ...j, firstSeen: prevById.get(j.id)?.firstSeen || j.firstSeen || today, gone: false });
   }
   // 이번에 안 잡힌 기존 공고: 수집 실패한 출처면 그대로 유지, 성공한 출처면 '내려감' 표시
   for (const j of prevJobs) {
@@ -252,7 +354,7 @@ async function main() {
 
   const cutoff = addDays(today, -KEEP_CLOSED_DAYS);
   const jobs = [...byId.values()]
-    .filter(isIT)
+    .filter((j) => isIT(j) || j.unsure)
     .filter((j) => {
       if (j.end) return j.end >= cutoff;
       return !j.gone; // 상시채용은 출처에서 내려가면 제거
