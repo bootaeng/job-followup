@@ -77,6 +77,41 @@ const IT_TITLE_RE =
   /전산|정보화|정보보호|정보보안|정보기술|정보시스템|소프트웨어|데이터|인공지능|디지털|클라우드|개발자|프로그래머|네트워크|사이버|(^|[^A-Za-z])(IT|ICT|AI|SW|DX)(?![A-Za-z])/i;
 export const isIT = (j) => IT_FIELD_RE.test(j.field || '') || IT_TITLE_RE.test(j.title || '');
 
+// 전형 설명 글에 날짜가 적혀 있으면 뽑아낸다. 예) '면접전형 : 2027.01.14.(목)', '필기전형 : 1.17., 합격자 발표 1.20.'
+// '2.5~3배수' 같은 숫자를 날짜로 착각하지 않도록 연도·'월 일'·끝 마침표·요일 중 하나가 있어야 날짜로 본다.
+export function parseSteps(text, end) {
+  if (!text || !end) return [];
+  const out = [];
+  const limit = addDays(end, 180);
+  const DATE = /(?:(\d{4}|['’‘]\d{2})\s*[.년]\s*)(\d{1,2})\s*[.월]\s*(\d{1,2})|(\d{1,2})월\s*(\d{1,2})일|(?<![\d.])(\d{1,2})\.\s?(\d{1,2})(?=\.(?!\d)|\s*\([월화수목금토일]\))/;
+  let stage = '';
+  for (const line of String(text).split(/\r?\n|[○ㅇ□▶]|\s-\s/)) {
+    for (const seg of line.split(/,\s*(?=[가-힣])|→|->/)) {
+      const first = seg.match(/서류|필기|인성|적성|인적성|면접|최종/)?.[0] || ''; // 먼저 나온 전형이 그 줄의 주제
+      const own = /[인적]성/.test(first) ? '인성검사' : first;
+      if (own) stage = own;
+      const isResult = /발표/.test(seg);
+      if (!isResult && !['필기', '인성검사', '면접'].includes(own)) continue; // 서류 접수 기간 등은 마감일로 이미 표시
+      const at = seg.search(/발표|필기|인성|적성|면접/);
+      const m = seg.slice(at).match(DATE);
+      if (!m) continue;
+      const mo = Number(m[2] || m[4] || m[6]);
+      const da = Number(m[3] || m[5] || m[7]);
+      if (mo < 1 || mo > 12 || da < 1 || da > 31) continue;
+      const md = `${String(mo).padStart(2, '0')}-${String(da).padStart(2, '0')}`;
+      let y = m[1] ? Number(m[1].replace(/\D/g, '')) : Number(end.slice(0, 4)) + (md < end.slice(5) ? 1 : 0);
+      if (y < 100) y += 2000;
+      const date = `${y}-${md}`;
+      if (date < end || date > limit) continue;
+      const nth = seg.match(/(\d)차\s*면접|면접[^(\d]*\((\d)차\)/);
+      const name = own === '면접' && nth ? `${nth[1] || nth[2]}차 면접` : stage;
+      const label = isResult ? `${/최종/.test(seg) ? '최종' : name || '합격자'} 발표` : name;
+      if (!out.some((s) => s.date === date && s.label === label)) out.push({ date, label });
+    }
+  }
+  return out;
+}
+
 async function getJson(url, headers = {}) {
   for (let attempt = 1; ; attempt++) {
     try {
@@ -129,6 +164,7 @@ async function fetchAlio() {
         field: (r.ncsCdNmLst || '').replace(/,/g, ', '),
         career: r.recrutSeNm || '',
         headcount: r.recrutNope ?? null,
+        steps: parseSteps(r.scrnprcdrMthdExpln, normDate(r.pbancEndYmd)),
         process: (r.scrnprcdrMthdExpln || '').trim().slice(0, 300),
       });
     }

@@ -130,6 +130,7 @@ function jobCard(j) {
       <div class="co">${esc(j.company)}</div>
       <div class="ti">${url ? `<a href="${esc(url)}" target="_blank" rel="noopener noreferrer">${esc(j.title)} ↗</a>` : esc(j.title)}</div>
       <div class="info">${info}</div>
+      ${j.steps?.length ? `<div class="proc"><b>예정 일정:</b> ${j.steps.map((s) => `${md(s.date)} ${esc(s.label)}`).join(' · ')}</div>` : ''}
       ${j.process ? `<div class="proc">전형: ${esc(j.process)}</div>` : ''}
       ${safeUrl(j.homepage) ? `<div class="proc"><a href="${esc(j.homepage)}" target="_blank" rel="noopener noreferrer">기관 채용 페이지 ↗</a></div>` : ''}
     </div>
@@ -172,6 +173,10 @@ function allEvents(items) {
   const out = [];
   for (const i of items) {
     if (i.job.end) out.push({ date: i.job.end, label: '서류 마감', auto: true, i });
+    // 공고 글에서 자동으로 읽은 예정 일정 (같은 날 직접 등록한 일정이 있으면 생략)
+    for (const s of i.job.steps || []) {
+      if (!i.events.some((e) => e.date === s.date)) out.push({ date: s.date, label: `${s.label} (예정)`, est: true, i });
+    }
     i.events.forEach((e, idx) => out.push({ date: e.date, label: e.label, idx, i }));
   }
   return out.sort((a, b) => a.date.localeCompare(b.date));
@@ -235,7 +240,7 @@ function trackCard(i) {
         <select data-f="stage" aria-label="진행 단계">${STAGES.map((s) => `<option${s === i.stage ? ' selected' : ''}>${esc(s)}</option>`).join('')}</select>
         <select data-f="sector" aria-label="기업 분류">${Object.entries(SECTOR).map(([v, n]) => `<option value="${v}"${v === j.sector ? ' selected' : ''}>${n}</option>`).join('')}</select>
       </div>
-      <div class="ev-list">${i.events
+      <div class="ev-list">${(j.steps || []).map((s) => `<span class="ev ${esc(j.sector)}">${md(s.date)} ${esc(s.label)} (예정)</span>`).join('')}${i.events
         .map((e, idx) => ({ ...e, idx }))
         .sort((a, b) => a.date.localeCompare(b.date))
         .map((e) => `<span class="ev ${esc(i.job.sector)}">${md(e.date)} ${esc(e.label)} <button data-del-ev="${e.idx}" data-ev-id="${esc(i.id)}" aria-label="${esc(e.label)} 일정 삭제">×</button></span>`)
@@ -285,7 +290,7 @@ function renderCal() {
     ? evs
         .map((e) => `<li><span class="ev ${esc(e.i.job.sector)}">${esc(e.label)}</span>
           <span><b>${esc(e.i.job.company)}</b> <small class="step-l ${esc(e.i.job.sector)}">${esc(SECTOR[e.i.job.sector] || '')}</small> · ${esc(e.i.job.title)} <span class="info">(${esc(e.i.stage)})</span></span>
-          ${e.auto ? '' : `<button class="link" data-del-ev="${e.idx}" data-ev-id="${esc(e.i.id)}">삭제</button>`}</li>`)
+          ${e.auto || e.est ? '' : `<button class="link" data-del-ev="${e.idx}" data-ev-id="${esc(e.i.id)}">삭제</button>`}</li>`)
         .join('')
     : '<li class="none">이 날은 일정이 없습니다.</li>';
 
