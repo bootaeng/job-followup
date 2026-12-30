@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>채용 팔로우업</title>
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<header class="top">
+  <div class="wrap top-in">
+    <h1>채용 팔로우업</h1>
+    <nav class="tabs" role="tablist">
+      <button role="tab" data-view="list" aria-selected="true">공고 <span id="cnt-list" class="pill"></span></button>
+      <button role="tab" data-view="cal" aria-selected="false">달력</button>
+      <button role="tab" data-view="mine" aria-selected="false">내 지원 현황 <span id="cnt-mine" class="pill"></span></button>
+    </nav>
+  </div>
+</header>
+
+<main class="wrap">
+  <p id="notice" class="notice" hidden></p>
+
+  <section id="view-list">
+    <div class="filters">
+      <input id="q" type="search" placeholder="기업명·공고명 검색" aria-label="검색">
+      <div class="chips" id="f-sector" aria-label="분류">
+        <button data-v="public" aria-pressed="true">공기업</button>
+        <button data-v="bank" aria-pressed="true">은행·금융</button>
+        <button data-v="private" aria-pressed="true">사기업</button>
+      </div>
+      <div class="chips" id="f-type" aria-label="고용형태">
+        <button data-v="regular" aria-pressed="true">정규직</button>
+        <button data-v="intern_hire" aria-pressed="true">채용형 인턴</button>
+        <button data-v="intern_exp" aria-pressed="true">체험형 인턴</button>
+        <button data-v="intern" aria-pressed="true">인턴</button>
+      </div>
+      <div class="row">
+        <label class="check"><input id="f-open" type="checkbox" checked> 진행 중만</label>
+        <label class="check"><input id="f-new" type="checkbox"> 최근 3일 신규만</label>
+        <select id="sort" aria-label="정렬">
+          <option value="deadline">마감 임박순</option>
+          <option value="new">최신 등록순</option>
+          <option value="company">기업명순</option>
+        </select>
+        <button id="btn-add" class="btn">+ 공고 직접 추가</button>
+      </div>
+    </div>
+    <p id="meta" class="meta"></p>
+    <ul id="jobs" class="cards"></ul>
+    <p id="empty" class="empty" hidden>조건에 맞는 공고가 없습니다.</p>
+  </section>
+
+  <section id="view-cal" hidden>
+    <div class="cal-head">
+      <button id="cal-prev" class="btn" aria-label="이전 달">‹</button>
+      <h2 id="cal-title" aria-live="polite"></h2>
+      <button id="cal-next" class="btn" aria-label="다음 달">›</button>
+      <button id="cal-today" class="btn">오늘</button>
+    </div>
+    <div class="legend">
+      <span class="ev deadline">서류 마감</span><span class="ev exam">필기·인적성</span><span class="ev interview">면접</span><span class="ev result">발표</span><span class="ev etc">기타</span>
+    </div>
+    <div class="cal-week" aria-hidden="true"><span>일</span><span>월</span><span>화</span><span>수</span><span>목</span><span>금</span><span>토</span></div>
+    <div id="cal-grid" class="cal-grid"></div>
+    <h2 id="day-title"></h2>
+    <ul id="day-events" class="schedule"></ul>
+    <form id="form-event" class="ev-add">
+      <select name="id" required aria-label="기업"></select>
+      <input name="label" type="text" list="ev-labels" required placeholder="일정 (예: 필기시험)" aria-label="일정 내용">
+      <button class="btn primary">이 날짜에 일정 추가</button>
+    </form>
+    <p id="cal-hint" class="hint" hidden>공고 탭에서 지원할 공고를 ☆ 팔로우하면 서류 마감일이 달력에 표시되고, 전형 일정을 추가할 수 있습니다.</p>
+  </section>
+
+  <section id="view-mine" hidden>
+    <div id="summary" class="summary"></div>
+    <div class="row end">
+      <button id="btn-export" class="btn">백업 내보내기</button>
+      <button id="btn-import" class="btn">백업 불러오기</button>
+      <input id="file-import" type="file" accept="application/json" hidden>
+    </div>
+    <h2>다가오는 일정</h2>
+    <ul id="schedule" class="schedule"></ul>
+    <h2>단계별 현황</h2>
+    <div id="board"></div>
+    <p id="mine-empty" class="empty" hidden>아직 팔로우한 공고가 없습니다. 공고 탭에서 ☆ 팔로우를 눌러 보세요.</p>
+  </section>
+</main>
+
+<datalist id="ev-labels">
+  <option value="서류 발표"></option><option value="필기시험"></option><option value="인적성검사"></option><option value="필기 발표"></option>
+  <option value="1차 면접"></option><option value="1차 면접 발표"></option><option value="2차 면접"></option><option value="최종 발표"></option>
+</datalist>
+
+<dialog id="dlg-add">
+  <form method="dialog" id="form-add">
+    <h2>공고 직접 추가</h2>
+    <p class="hint">자동 수집에 안 잡히는 공고를 내 브라우저에만 저장합니다.</p>
+    <label>기업명 <input name="company" required></label>
+    <label>공고명 <input name="title" required></label>
+    <label>공고 링크 <input name="url" type="url" placeholder="https://"></label>
+    <div class="grid2">
+      <label>분류
+        <select name="sector"><option value="public">공기업</option><option value="bank">은행·금융</option><option value="private" selected>사기업</option></select>
+      </label>
+      <label>고용형태
+        <select name="type"><option value="regular">정규직</option><option value="intern_hire">채용형 인턴</option><option value="intern_exp">체험형 인턴</option><option value="intern">인턴</option></select>
+      </label>
+      <label>접수 시작 <input name="start" type="date"></label>
+      <label>접수 마감 <input name="end" type="date"></label>
+    </div>
+    <div class="row end">
+      <button type="button" class="btn" id="btn-add-cancel">취소</button>
+      <button type="submit" class="btn primary">추가하고 팔로우</button>
+    </div>
+  </form>
+</dialog>
+
+<footer class="wrap foot">
+  공고 출처: 공공데이터포털(공공기관 채용정보) · 사람인 Open API. 지원 전 반드시 원문 공고를 확인하세요. 지원 현황은 이 브라우저에만 저장됩니다.
+</footer>
+<script src="assets/app.js" defer></script>
+</body>
+</html>
