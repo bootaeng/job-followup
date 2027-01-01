@@ -1,13 +1,13 @@
 {
- "updatedAt": "2027-01-01T11:57:04.161Z",
+ "updatedAt": "2027-01-01T18:09:59.293Z",
  "sources": {
   "alio": {
    "ok": true,
-   "count": 132
+   "count": 131
   },
   "nst": {
    "ok": true,
-   "count": 17
+   "count": 15
   },
   "saramin": {
    "ok": false,
@@ -708,44 +708,6 @@
    "field": "정보통신 (IT 전문기관)",
    "career": "",
    "firstSeen": "2026-12-03",
-   "gone": false
-  },
-  {
-   "id": "nst-52919",
-   "source": "nst",
-   "sector": "research",
-   "type": "contract",
-   "company": "한국에너지기술연구원",
-   "title": "2026년도 제7차 기간제 근로자(사업조원) 채용 공고",
-   "url": "https://www.nst.re.kr/www/selectBbsNttView.do?key=61&bbsNo=19&nttNo=52919",
-   "homepage": "https://www.kier.re.kr/board/view?linkId=262779&menuId=MENU00459",
-   "start": "2026-12-02",
-   "end": null,
-   "closeNote": "마감일 원문 확인",
-   "location": "",
-   "field": "",
-   "career": "",
-   "firstSeen": "2026-12-02",
-   "unsure": true,
-   "gone": false
-  },
-  {
-   "id": "nst-52918",
-   "source": "nst",
-   "sector": "research",
-   "type": "contract",
-   "company": "한국재료연구원",
-   "title": "2026년 9차 비정규직 모집 공고",
-   "url": "https://www.nst.re.kr/www/selectBbsNttView.do?key=61&bbsNo=19&nttNo=52918",
-   "homepage": "https://www.kims.re.kr/v17/bbx/board.php?bx_table=03_05&wr_id=658",
-   "start": "2026-12-02",
-   "end": null,
-   "closeNote": "마감일 원문 확인",
-   "location": "",
-   "field": "",
-   "career": "",
-   "firstSeen": "2026-12-02",
-   "unsure": true,
    "gone": false
   }
  ]
